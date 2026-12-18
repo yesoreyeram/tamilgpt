@@ -52,3 +52,12 @@ def test_snapshot_is_canonical_and_rejects_partial_fetch(tmp_path):
 
 def test_oversize_example_filter():
     assert fitting_examples([("X" * 500, "Y"), ("X", "Y")], ByteTokenizer(), 128) == [("X", "Y")]
+
+
+def test_unknown_director_is_not_an_entity_or_a_fabricated_fact():
+    row = binding("Q1", "Unknown credit film", date="2005-01-01T00:00:00Z")
+    row["director"] = {"type": "uri", "value": "http://www.wikidata.org/.well-known/genid/abc"}
+    catalog = normalize([row])
+    assert catalog[0]["unknown_director"]
+    assert catalog[0]["directors"] == []
+    assert training_records(catalog)[0]["director"] == ""

@@ -90,16 +90,20 @@ def normalize(bindings: list[dict]) -> list[dict]:
         qid = entity_id(value(b, "film"))
         record = grouped.setdefault(qid, {
             "film_id": qid, "en": set(), "ta": set(), "dates": set(), "directors": {},
+            "unknown_director": False,
         })
         for key, source in (("en", "title"), ("ta", "tamilTitle")):
             text = clean(value(b, source))
             if text:
                 record[key].add(text)
         date = value(b, "date")
-        if date:
+        if date and re.match(r"^[+-]?\d{4,}-\d{2}-\d{2}T", date):
             record["dates"].add(date)
         director_uri = value(b, "director")
         if director_uri:
+            if b.get("director", {}).get("type") == "bnode" or "/.well-known/genid/" in director_uri:
+                record["unknown_director"] = True
+                continue
             did = entity_id(director_uri)
             names = record["directors"].setdefault(did, set())
             name = clean(value(b, "directorName"))
@@ -119,6 +123,7 @@ def normalize(bindings: list[dict]) -> list[dict]:
             "title_ta": sorted(r["ta"])[0] if r["ta"] else "",
             "release_dates": sorted(r["dates"]),
             "year": years[0] if years else None,
+            "unknown_director": r["unknown_director"],
             "directors": [
                 {"id": did, "name": sorted(names)[0] if names else ""}
                 for did, names in sorted(r["directors"].items())
