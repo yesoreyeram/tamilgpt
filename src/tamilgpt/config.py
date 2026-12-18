@@ -28,11 +28,12 @@ class TrainingConfig:
     learning_rate: float = 0.001
     threads: int = 2
     eval_interval: int = 50
+    eval_limit: int = 128
 
     def __post_init__(self):
         if not 1 <= self.steps <= 1200:
             raise ValueError("steps must be between 1 and 1200")
-        if min(self.batch_size, self.threads, self.eval_interval) < 1:
+        if min(self.batch_size, self.threads, self.eval_interval, self.eval_limit) < 1:
             raise ValueError("batch size, threads and eval interval must be positive")
         if not 0 < self.learning_rate < 1:
             raise ValueError("Invalid learning rate")

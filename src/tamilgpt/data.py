@@ -27,18 +27,20 @@ Example = tuple[str, str]
 def read_records(path: Path) -> list[Record]:
     with path.open(encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f, delimiter="\t")
-        if reader.fieldnames != ["title", "year", "director"]:
+        if reader.fieldnames not in (["title", "year", "director"], ["film_id", "title", "year", "director"]):
             raise ValueError("Data must contain title, year, director columns")
         rows = list(reader)
     seen = set()
     for row in rows:
-        if any(not row[k] or not row[k].strip() for k in ("title", "year", "director")):
+        if None in row or any(row[k] is None for k in ("title", "year", "director")):
+            raise ValueError("Malformed data row")
+        if not row["title"] or not row["title"].strip() or not (row["year"] or row["director"]):
             raise ValueError("Missing field in dataset")
         key = row["title"].strip().casefold()
         if key in seen:
             raise ValueError(f"Duplicate title: {row['title']}")
         seen.add(key)
-        if not row["year"].isdigit() or not 1900 <= int(row["year"]) <= 2100:
+        if row["year"] and (not row["year"].isdigit() or not 1900 <= int(row["year"]) <= 2100):
             raise ValueError(f"Invalid release year: {row['year']}")
     if len(rows) < 5:
         raise ValueError("At least five records are required")
@@ -57,6 +59,7 @@ def examples(rows: list[Record], indices: list[int]) -> list[Example]:
         (templates[i].format(title=row["title"]), row[key])
         for row in rows
         for key, templates in TEMPLATES.items()
+        if row[key]
         for i in indices
     ]
 
@@ -82,3 +85,10 @@ def collate(
         torch.tensor([x + [tokenizer.pad] * (length-len(x)) for x in inputs]),
         torch.tensor([y + [-100] * (length-len(y)) for y in targets]),
     )
+
+
+def fitting_examples(ex: list[Example], tokenizer: ByteTokenizer, context: int) -> list[Example]:
+    return [
+        (q, a) for q, a in ex
+        if len(tokenizer.prompt(q)) + len(tokenizer.encode(a)) + 1 <= context + 1
+    ]
