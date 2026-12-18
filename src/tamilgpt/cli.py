@@ -28,6 +28,8 @@ def main():
         train(args.dataset, args.output, ModelConfig(), TrainingConfig(steps=args.steps, seed=args.seed))
     else:
         torch.set_num_threads(2)
+        if args.model.name != "model.safetensors":
+            parser.error("--model must point to model.safetensors with its sibling config.json")
         print(answer(load_model(args.model.parent), args.question, ByteTokenizer()))
 
 
