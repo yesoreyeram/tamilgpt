@@ -12,12 +12,12 @@ This public repository uses the main branch. A push changing model code, data, o
 
 ```sh
 python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements.txt
-python cinegpt.py train --steps 600
-python cinegpt.py ask 'Who directed Roja?'
+python -m pip install -e .
+tamilgpt train --steps 600
+tamilgpt ask 'Who directed Roja?'
 ```
 
-The tiny transformer uses UTF-8 byte tokens, 4 layers, 4 heads, 128 embedding features, 128-token context and tied embeddings. Actual parameter count is written to config.json. Output contains safetensors weights, tokenizer metadata, configuration and metrics with model-generated predictions. Training is deterministic in seed and sample selection; floating-point reproducibility across hardware is not guaranteed.
+The tiny transformer uses UTF-8 byte tokens, 4 layers, 4 heads, 128 embedding features, 128-token context and tied embeddings. Actual parameter count is written to config.json. Output contains safetensors weights, tokenizer metadata, configuration, a checksum manifest and metrics with model-generated predictions. Training is deterministic in seed and sample selection; floating-point reproducibility across hardware is not guaranteed.
 
 ## Data and evaluation limitations
 
