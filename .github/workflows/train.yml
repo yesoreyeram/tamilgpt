@@ -2,10 +2,12 @@ name: Train CineGPT Tiny (CPU)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, mvp]
     paths:
       - '.github/workflows/train.yml'
       - 'cinegpt.py'
+      - 'src/**'
+      - 'pyproject.toml'
       - 'data.tsv'
       - 'requirements.txt'
 permissions:

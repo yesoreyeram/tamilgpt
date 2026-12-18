@@ -6,16 +6,18 @@ A learning project: a small causal language model trained **from random weights*
 
 ## Run on GitHub
 
-This public repository uses the main branch. A push changing model code, data, or the workflow triggers training; alternatively choose Actions → Train CineGPT Tiny (CPU) → Run workflow. The workflow uses a standard Ubuntu runner, is capped at 25 minutes, and skips private repos. Check the run summary and download the cinegpt-tiny artifact (7-day retention). A successful main-branch run also publishes an experimental GitHub pre-release with the weights, dataset, metrics and model card. No quality threshold is implied by publication. GitHub's standard public-repository runner policies apply; do not enable paid runners.
+The main branch is the default branch; active MVP work lives on the mvp branch. A push changing model code, data, or the workflow on either branch triggers training; alternatively choose Actions → Train CineGPT Tiny (CPU) → Run workflow. The workflow uses a standard Ubuntu runner, is capped at 25 minutes, and skips private repos. Check the run summary and download the cinegpt-tiny artifact (7-day retention). A successful main-branch run also publishes an experimental GitHub pre-release with the weights, dataset, metrics and model card. MVP runs produce artifacts without publishing releases. No quality threshold is implied by publication. GitHub's standard public-repository runner policies apply; do not enable paid runners.
 
 ## Local reproduction
 
 ```sh
 python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -e .
+python -m pip install -e '.[dev]'
 tamilgpt train --steps 600
 tamilgpt ask 'Who directed Roja?'
 ```
+
+Run `pytest -q` and `ruff check src tests cinegpt.py` to validate changes. See [architecture](docs/architecture.md), [dataset card](docs/dataset-card.md) and [development guide](CONTRIBUTING.md).
 
 The tiny transformer uses UTF-8 byte tokens, 4 layers, 4 heads, 128 embedding features, 128-token context and tied embeddings. Actual parameter count is written to config.json. Output contains safetensors weights, tokenizer metadata, configuration, a checksum manifest and metrics with model-generated predictions. Training is deterministic in seed and sample selection; floating-point reproducibility across hardware is not guaranteed.
 
