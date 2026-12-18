@@ -6,7 +6,17 @@ A learning project: a small causal language model trained **from random weights*
 
 ## Run on GitHub
 
-The main branch is the default branch; active MVP work lives on the mvp branch. A push changing model code, data, or the workflow on either branch triggers training; alternatively choose Actions → Train CineGPT Tiny (CPU) → Run workflow. The workflow uses a standard Ubuntu runner, is capped at 25 minutes, and skips private repos. Check the run summary and download the cinegpt-tiny artifact (7-day retention). A successful main-branch run also publishes an experimental GitHub pre-release with the weights, dataset, metrics and model card. MVP runs produce artifacts without publishing releases. No quality threshold is implied by publication. GitHub's standard public-repository runner policies apply; do not enable paid runners.
+The public repository's default branch is main; active MVP work lives on mvp.
+The **Refresh Tamil film catalog and train (CPU)** workflow fetches CC0 Wikidata
+film metadata, trains from scratch on a new fingerprint, evaluates and uploads
+an artifact. A successful main-branch run publishes an immutable experimental
+prerelease. The cron is configured for minute 17 of every hour and becomes active
+after the workflow reaches main. The separate seed training workflow is manual
+only. [Catalog and schedule documentation](docs/catalog.md).
+
+Public-only standard CPU runners, bounded timeouts, bounded evaluations and
+fingerprint-based deduplication constrain resource usage. No paid GPU or API.
+MVP branch runs never publish releases.
 
 ## Local reproduction
 
@@ -21,7 +31,7 @@ Run `pytest -q` and `ruff check src tests cinegpt.py` to validate changes. See [
 
 The tiny transformer uses UTF-8 byte tokens, 4 layers, 4 heads, 128 embedding features, 128-token context and tied embeddings. Actual parameter count is written to config.json. Output contains safetensors weights, tokenizer metadata, configuration, a checksum manifest and metrics with model-generated predictions. Training is deterministic in seed and sample selection; floating-point reproducibility across hardware is not guaranteed.
 
-## Data and evaluation limitations
+## Seed data and evaluation limitations
 
 The 40-row independently authored seed of factual movie titles, years and directors was compiled as a small educational demonstration, not a validated or exhaustive cinema database. It is English-only, has heavy director imbalance, and contains no lyrics, scripts or copyrighted plot text. Check individual facts before relying on them.
 

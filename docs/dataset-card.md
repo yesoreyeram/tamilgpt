@@ -22,3 +22,7 @@
 
 The held-out movies have facts absent from training by construction. Their score
 is an out-of-domain diagnostic, not proof of knowledge retrieval capability.
+
+## Expanded catalogue
+
+See [catalogue data and schedule](catalog.md) for live CC0 Wikidata data. The original 40-record seed is retained for tests only.

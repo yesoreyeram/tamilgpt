@@ -4,3 +4,4 @@ output/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
+snapshot/

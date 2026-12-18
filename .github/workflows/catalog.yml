@@ -1,0 +1,142 @@
+name: Refresh Tamil film catalog and train (CPU)
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      force_train:
+        description: Train even if this catalog and code were already published
+        type: boolean
+        default: false
+  push:
+    branches: [mvp]
+    paths:
+      - '.github/workflows/catalog.yml'
+      - 'src/**'
+      - 'pyproject.toml'
+permissions:
+  contents: read
+concurrency:
+  group: tamilgpt-catalog-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      train: ${{ steps.plan.outputs.train }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch CC0 film records
+        run: PYTHONPATH=src python -m tamilgpt.catalog refresh --output snapshot
+      - name: Decide whether a new checkpoint is needed
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FORCE_TRAIN: ${{ inputs.force_train || false }}
+        run: |
+          set -euo pipefail
+          fingerprint=$( { sha256sum snapshot/catalog.jsonl snapshot/data.tsv pyproject.toml; git rev-parse HEAD:src; printf '%s\n' 'steps=1200;seed=42'; } | sha256sum | cut -c1-24 )
+          tag="cinegpt-catalog-$fingerprint"
+          train=true
+          if [[ "$GITHUB_REF" == refs/heads/main && "$FORCE_TRAIN" != true ]]; then
+            # A real 404 means new snapshot; auth, rate-limit and server errors fail closed.
+            if gh api "repos/$GH_REPO/releases/tags/$tag" >/tmp/tamilgpt-release.json 2>/tmp/tamilgpt-api-error; then
+              train=false
+            elif ! grep -q 'HTTP 404' /tmp/tamilgpt-api-error; then
+              cat /tmp/tamilgpt-api-error >&2
+              exit 1
+            fi
+          fi
+          echo "train=$train" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Catalog fingerprint: $tag; train=$train"
+          python - <<'PY'
+          import json, os
+          m=json.load(open('snapshot/catalog-metadata.json'))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write("## Wikidata Tamil-language films (CC0)\n\n")
+              for k in ('films','training_films','with_year','with_tamil_title','with_named_director'):
+                  f.write(f"- {k}: {m[k]:,}\n")
+              f.write(f"- Content SHA-256: `{m['catalog_sha256']}`\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.train == 'true'
+        with:
+          name: tamil-film-snapshot-${{ github.run_number }}
+          path: snapshot/
+          retention-days: 1
+          if-no-files-found: error
+  train:
+    if: needs.refresh.outputs.train == 'true'
+    needs: refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tamil-film-snapshot-${{ github.run_number }}
+          path: snapshot
+      - name: Install CPU-only dependencies
+        run: |
+          python -m pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e .
+      - name: Train from random weights and evaluate
+        run: tamilgpt train --steps 1200 --dataset snapshot/data.tsv
+      - name: Include source snapshot and evaluation summary
+        run: |
+          cp LICENSE MODEL_CARD.md snapshot/* output/
+          python - <<'PY'
+          import json, os
+          m=json.load(open('output/metrics.json'))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write(f"## CineGPT-Tiny: {m['config']['parameters']:,} parameters\n\n")
+              f.write(f"Train records: {m['train_records']:,}; held out: {m['unseen_records']:,}\n\n")
+              f.write("| Evaluation | Correct | Sampled |\n|---|---:|---:|\n")
+              for k in ('seen_template','unseen_template','unseen_movie'):
+                  f.write(f"| {k} | {m[k]['correct']} | {m[k]['total']} |\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cinegpt-catalog-${{ github.run_number }}
+          path: output/
+          retention-days: 7
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main' && needs.refresh.outputs.train == 'true'
+    needs: [refresh, train]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cinegpt-catalog-${{ github.run_number }}
+          path: output
+      - name: Publish immutable experimental snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.refresh.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh api "repos/$GH_REPO/releases/tags/$TAG" >/tmp/tamilgpt-release.json 2>/tmp/tamilgpt-api-error; then
+            echo "Identical snapshot already published; leaving it immutable."
+            exit 0
+          elif ! grep -q 'HTTP 404' /tmp/tamilgpt-api-error; then
+            cat /tmp/tamilgpt-api-error >&2; exit 1
+          fi
+          gh release create "$TAG" output/* --target "$GITHUB_SHA" --prerelease \
+            --title "CineGPT catalog snapshot $TAG" \
+            --notes "CC0 Wikidata catalog, experimental from-scratch CPU weights, evaluation and provenance. Not a reliable factual assistant."

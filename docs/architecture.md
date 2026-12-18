@@ -57,3 +57,7 @@ models and licensed factual data ingestion are future work.
 Artifact format v1 includes architecture, tokenizer, metrics and checksums.
 Initial flat-config checkpoints can still be loaded. Random seeds are set,
 but byte-exact reproducibility across different hardware is not guaranteed.
+
+## Expanded pipeline
+
+See [catalog](catalog.md). The default branch hourly workflow refreshes a normalized source snapshot, deduplicates unchanged releases by fingerprint and trains only when needed. The seed pipeline remains manually dispatchable.
